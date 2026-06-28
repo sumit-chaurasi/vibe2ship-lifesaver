@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeSaver Engine</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root {
+            --bg-canvas: #f4f7f6;
+            --clay-bg: #fdfdfd;
+            --clay-shadow-out: 9px 9px 18px #d1d9e6, -9px -9px 18px #ffffff;
+            --clay-shadow-in: inset 4px 4px 8px #d1d9e6, inset -4px -4px 8px #ffffff;
+            --text-dark: #2c3e50;
+            --text-gray: #7f8c8d;
+            --accent-blue: #3498db;
+            --accent-green: #2ecc71;
+            --accent-red: #e74c3c;
+            --accent-purple: #9b59b6;
+        }
+
+        body {
+            background-color: var(--bg-canvas);
+            color: var(--text-dark);
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            margin: 0; padding: 0;
+            padding-bottom: 90px;
+        }
+
+        .app-container { max-width: 480px; margin: 0 auto; padding: 16px; }
+        
+        .clay-card {
+            background: var(--clay-bg);
+            border-radius: 24px;
+            box-shadow: var(--clay-shadow-out);
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+
+        .clay-input {
+            width: 100%; border: none;
+            background: var(--bg-canvas);
+            box-shadow: var(--clay-shadow-in);
+            border-radius: 14px;
+            padding: 12px; box-sizing: border-box;
+            color: var(--text-dark); font-size: 14px;
+            margin-bottom: 10px; outline: none;
+        }
+
+        .clay-btn {
+            background: var(--clay-bg);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: var(--clay-shadow-out);
+            border-radius: 14px;
+            color: var(--accent-blue);
+            font-weight: bold; padding: 10px 16px;
+            cursor: pointer; font-size: 13px;
+            display: inline-block;
+        }
+
+        .clay-btn:active { box-shadow: var(--clay-shadow-in); }
+
+        .fab {
+            position: fixed; bottom: 95px; right: 20px;
+            width: 56px; height: 56px; background: var(--clay-bg);
+            border-radius: 50%; box-shadow: var(--clay-shadow-out);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; color: var(--accent-blue);
+            cursor: pointer; z-index: 10;
+        }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; height: 65px;
+            background: rgba(253, 253, 253, 0.96);
+            box-shadow: 0 -4px 12px rgba(0,0,0,0.03);
+            display: flex; justify-content: space-around; align-items: center; z-index: 100;
+        }
+
+        .nav-item { text-align: center; color: var(--text-gray); font-size: 11px; cursor: pointer; flex: 1; }
+        .nav-item.active { color: var(--accent-blue); font-weight: bold; }
+        .nav-icon { font-size: 18px; margin-bottom: 2px; }
+
+        .ai-insight-box {
+            background: linear-gradient(135deg, rgba(52, 152, 219, 0.05), rgba(155, 89, 182, 0.05));
+            border-left: 4px solid var(--accent-purple);
+            padding: 12px; border-radius: 12px; font-size: 13px; font-style: italic; margin-bottom: 16px;
+        }
+
+        .meta-tag {
+            display: inline-block; padding: 3px 8px; font-size: 11px; border-radius: 8px;
+            background: var(--bg-canvas); margin-right: 6px; margin-top: 6px; color: var(--text-gray);
+        }
+
+        .alarm-overlay {
+            position: fixed; top:0; left:0; right:0; bottom:0; background: var(--bg-canvas);
+            z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center;
+        }
+
+        .app-view { display: none; }
+        .app-view.active { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <!-- SCREEN: HOME -->
+    <div id="view-home" class="app-view active">
+        <h2>🏠 Execution Hub</h2>
+        <div id="aiInsightContainer"></div>
+        <div id="activeTasksContainer"></div>
+    </div>
+
+    <!-- SCREEN: ALARMS -->
+    <div id="view-alarms" class="app-view">
+        <h2>🔔 Control Center</h2>
+        <div class="clay-card">
+            <h4 style="margin: 0 0 10px 0;">Set Override Anchor Alarm</h4>
+            <input type="text" id="manualAlarmTitle" class="clay-input" placeholder="Alarm Label">
+            <input type="time" id="manualAlarmTime" class="clay-input">
+            <button class="clay-btn" onclick="addCustomStandaloneAlarm()">Arm System Handler</button>
+        </div>
+        <div id="alarmsListContainer"></div>
+    </div>
+
+    <!-- SCREEN: GOALS & HABITS -->
+    <div id="view-completed" class="app-view">
+        <h2>📈 Goals & Habit Vectors</h2>
+        <div id="habitContainer" style="margin-bottom: 24px;"></div>
+        
+        <h2>✅ Today's Logged Achievements</h2>
+        <div id="completedTasksContainer"></div>
+    </div>
+
+    <!-- MODAL: ADVANCED TASK BUILDER -->
+    <div id="taskModal" class="clay-card" style="display:none; position:fixed; top:15%; left:5%; right:5%; z-index:500; background: white;">
+        <h3 style="margin-top:0; display:flex; justify-content:space-between;">
+            <span>Autonomous Engine Input</span>
+            <button id="voiceBtn" class="clay-btn" style="padding:4px 8px; font-size:12px;" onclick="toggleVoiceRecognition()">🎙️ Record</button>
+        </h3>
+        <textarea id="taskInput" class="clay-input" style="height:110px;" placeholder="Dump text or use voice (e.g., I need to finish my economics report timeline by 4 PM, help me start in 5 minutes)"></textarea>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+            <button class="clay-btn" style="color:var(--text-gray);" onclick="toggleInputModal()">Close</button>
+            <button class="clay-btn" onclick="submitAutonomousPayload()">Execute AI Plan</button>
+        </div>
+    </div>
+
+</div>
+
+<!-- BOTTOM BAR NAVIGATION CONTROL -->
+<div class="bottom-nav">
+    <div class="nav-item active" onclick="switchView('home', this)">
+        <div class="nav-icon">🏠</div><div>Home</div>
+    </div>
+    <div class="nav-item" onclick="switchView('alarms', this)">
+        <div class="nav-icon">🔔</div><div>Alarms</div>
+    </div>
+    <div class="nav-item" onclick="switchView('completed', this)">
+        <div class="nav-icon">📈</div><div>Metrics</div>
+    </div>
+</div>
+
+<div class="fab" onclick="toggleInputModal()">+</div>
+
+<!-- ALARM OVERLAY -->
+<div id="alarmPopupScreen" class="alarm-overlay" style="display:none;">
+    <h1 id="popupAlarmTitle" style="font-size:24px; text-align:center; margin-bottom:30px; padding: 20px;">⏰ DEADLINE WINDOW</h1>
+    <button class="clay-btn" style="color:var(--accent-red); padding:16px 32px; border-radius:30px;" onclick="silenceActiveBuzzer()">DISMISS ALARM</button>
+</div>
+
+<audio id="deviceBuzzerNode" src="https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg" loop preload="auto"></audio>
+<script>
+    let appState = { tasks: [], alarms: [], habits: [], latestInsight: "" };
+    let recognition;
+
+    window.addEventListener('DOMContentLoaded', () => {
+        try {
+            if (localStorage.getItem('ls_state')) {
+                appState = JSON.parse(localStorage.getItem('ls_state'));
+            }
+        } catch (storageErr) {
+            console.error("Local storage corrupted, resetting state:", storageErr);
+        }
+        
+        // Safe Notification request
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+        
+        initVoiceEngine();
+        renderAllViews();
+        setInterval(hardwareClockLoop, 1000);
+    });
+
+    function initVoiceEngine() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onresult = (event) => {
+                const text = event.results[0][0].transcript;
+                document.getElementById('taskInput').value += " " + text;
+                document.getElementById('voiceBtn').innerText = "🎙️ Record";
+            };
+            recognition.onerror = () => { document.getElementById('voiceBtn').innerText = "🎙️ Record"; };
+        }
+    }
+
+    function toggleVoiceRecognition() {
+        if (!recognition) return alert("Speech engine unsupported on this client browser version.");
+        const btn = document.getElementById('voiceBtn');
+        if (btn.innerText === "🎙️ Record") {
+            btn.innerText = "🛑 Listening...";
+            recognition.start();
+        } else {
+            btn.innerText = "🎙️ Record";
+            recognition.stop();
+        }
+    }
+
+    function switchView(viewId, element) {
+        document.querySelectorAll('.app-view').forEach(v => v.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        
+        const targetView = document.getElementById(`view-${viewId}`);
+        if (targetView) {
+            targetView.classList.add('active');
+        }
+        if (element) {
+            element.classList.add('active');
+        }
+    }
+
+    function toggleInputModal() {
+        const m = document.getElementById('taskModal');
+        m.style.display = (m.style.display === 'none' || m.style.display === '') ? 'block' : 'none';
+    }
+
+    async function submitAutonomousPayload() {
+        const rawInput = document.getElementById('taskInput').value.trim();
+        if (!rawInput) return;
+
+        try {
+            // Updated to the proper network loopback IP address string
+            const res = await fetch('http://127.0.0.1:3000/api/prioritize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tasks: rawInput })
+            });
+            
+            if (!res.ok) throw new Error(`HTTP Error Status: ${res.status}`);
+            const data = await res.json();
+
+            appState.latestInsight = data.productivityInsight || "";
+
+            if (data.parsedTasks) {
+                data.parsedTasks.forEach(t => {
+                    const id = 'task-' + Date.now() + Math.random().toString(36).substr(2, 4);
+                    const defaultAlarmTime = new Date(Date.now() + ((t.suggestedMinutesFromNow || 15) * 60000));
+                    const hours = String(defaultAlarmTime.getHours()).padStart(2, '0');
+                    const mins = String(defaultAlarmTime.getMinutes()).padStart(2, '0');
+
+                    appState.tasks.push({
+                        id: id,
+                        title: t.title,
+                        priority: t.priority,
+                        deadlineText: t.deadlineText,
+                        contextReminder: t.contextReminder,
+                        calendarBlock: t.calendarBlock,
+                        autonomousSteps: (t.autonomousSteps || []).map(step => ({ title: step, completed: false })),
+                        completed: false,
+                        alarmTime: `${hours}:${mins}`,
+                        alarmEnabled: true,
+                        earlyWarnTriggered: false,
+                        mainTriggered: false
+                    });
+                });
+            }
+
+            if (data.habitTracks) {
+                data.habitTracks.forEach(h => {
+                    if (!appState.habits.some(existing => existing.title === h.habitTitle)) {
+                        appState.habits.push({ id: 'habit-' + Date.now(), title: h.habitTitle, streak: 0, goal: h.microGoal });
+                    }
+                });
+            }
+
+            saveAndSync();
+            toggleInputModal();
+            document.getElementById('taskInput').value = '';
+        } catch (e) {
+            console.error("Connection Error:", e);
+            alert("Orchestration Node linking error: Unable to reach your local server node. Ensure it is actively running in your terminal on port 3000.");
+        }
+    }
+
+    function addCustomStandaloneAlarm() {
+        const title = document.getElementById('manualAlarmTitle').value.trim() || 'Custom Handler';
+        const time = document.getElementById('manualAlarmTime').value;
+        if (!time) return;
+
+        appState.alarms.push({ id: 'alarm-' + Date.now(), title, time, enabled: true });
+        saveAndSync();
+        document.getElementById('manualAlarmTitle').value = '';
+        document.getElementById('manualAlarmTime').value = '';
+    }
+
+    function toggleSubstep(taskId, idx) {
+        const t = appState.tasks.find(x => x.id === taskId);
+        if (t && t.autonomousSteps[idx]) { 
+            t.autonomousSteps[idx].completed = !t.autonomousSteps[idx].completed; 
+            saveAndSync(); 
+        }
+    }
+
+    function completeTask(taskId) {
+        const t = appState.tasks.find(x => x.id === taskId);
+        if (t) { t.completed = true; t.alarmEnabled = false; saveAndSync(); }
+    }
+
+    function incrementHabit(habitId) {
+        const h = appState.habits.find(x => x.id === habitId);
+        if (h) { h.streak += 1; saveAndSync(); }
+    }
+
+    function toggleTaskAlarm(taskId, enabled) {
+        const t = appState.tasks.find(x => x.id === taskId);
+        if (t) { t.alarmEnabled = enabled; saveAndSync(); }
+    }
+
+    function updateTaskAlarmTime(taskId, val) {
+        const t = appState.tasks.find(x => x.id === taskId);
+        if (t) { t.alarmTime = val; t.earlyWarnTriggered = false; t.mainTriggered = false; saveAndSync(); }
+    }
+
+    // Explicit sync update engine
+    function saveAndSync() {
+        try {
+            localStorage.setItem('ls_state', JSON.stringify(appState));
+        } catch(e) {
+            console.error("Could not write to localStorage", e);
+        }
+        renderAllViews();
+    }
+
+    function renderAllViews() {
+        const insightBox = document.getElementById('aiInsightContainer');
+        if (insightBox) {
+            insightBox.innerHTML = appState.latestInsight ? `<div class="ai-insight-box">🧠 AI Companion Insight: "${appState.latestInsight}"</div>` : '';
+        }
+
+        const taskBox = document.getElementById('activeTasksContainer');
+        if (taskBox) {
+            taskBox.innerHTML = '';
+            const active = appState.tasks.filter(x => !x.completed);
+
+            active.forEach(t => {
+                const card = document.createElement('div');
+                card.className = 'clay-card';
+                
+                let stepsHTML = '';
+                (t.autonomousSteps || []).forEach((s, idx) => {
+                    stepsHTML += `
+                    <div style="margin-top:6px; font-size:13px; display:flex; align-items:center; gap:8px;">
+                        <input type="checkbox" ${s.completed ? 'checked' : ''} onclick="toggleSubstep('${t.id}', ${idx})">
+                        <span style="${s.completed ? 'text-decoration:line-through; color:var(--text-gray);' : ''}">${s.title}</span>
+                    </div>`;
+                });
+
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                        <h4 style="margin:0; font-size:16px;">${t.title}</h4>
+                        <span class="meta-tag" style="background:rgba(231,76,60,0.1); color:var(--accent-red); font-weight:bold; margin:0;">${t.priority}</span>
+                    </div>
+                    <div style="margin-top:4px;">
+                        <span class="meta-tag">📅 ${t.deadlineText}</span>
+                        <span class="meta-tag" style="color:var(--accent-purple);">📆 Calendar Block: ${t.calendarBlock || 'Auto-Planning...'}</span>
+                    </div>
+                    <p style="font-size:12px; background:#f0f4f8; padding:8px; border-radius:8px; color:var(--text-dark); margin:10px 0 6px 0;">💡 <b>Context Action Nudge:</b> ${t.contextReminder}</p>
+                    <div style="margin:10px 0;">${stepsHTML}</div>
+                    
+                    <div style="margin-top:12px; padding-top:8px; border-top:1px dashed #e2e8f0; display:flex; flex-direction:column; gap:6px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:12px; font-weight:bold;">Alarm Override:</span>
+                            <input type="time" value="${t.alarmTime}" onchange="updateTaskAlarmTime('${t.id}', this.value)" style="border:none; background:var(--bg-canvas); padding:4px; border-radius:6px;">
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:12px;">Active Notification Thread:</span>
+                            <input type="checkbox" ${t.alarmEnabled ? 'checked' : ''} onchange="toggleTaskAlarm('${t.id}', this.checked)">
+                        </div>
+                    </div>
+                    <button class="clay-btn" style="width:100%; margin-top:12px; color:var(--accent-green);" onclick="completeTask('${t.id}')">Task Finished</button>
+                `;
+                taskBox.appendChild(card);
+            });
+        }
+
+        const alarmsBox = document.getElementById('alarmsListContainer');
+        if (alarmsBox) {
+            alarmsBox.innerHTML = '';
+            appState.tasks.filter(x => !x.completed).forEach(t => {
+                const row = document.createElement('div');
+                row.className = 'clay-card'; row.style.padding = '12px';
+                row.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><div><b>${t.alarmTime}</b> <span style="font-size:12px; color:var(--text-gray);">(${t.title})</span></div><input type="checkbox" ${t.alarmEnabled ? 'checked' : ''} onchange="toggleTaskAlarm('${t.id}', this.checked)"></div>`;
+                alarmsBox.appendChild(row);
+            });
+        }
+
+        const habitBox = document.getElementById('habitContainer');
+        if (habitBox) {
+            habitBox.innerHTML = '';
+            appState.habits.forEach(h => {
+                const el = document.createElement('div');
+                el.className = 'clay-card';
+                el.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <h4 style="margin:0; font-size:15px;">🔄 ${h.title}</h4>
+                            <div style="font-size:12px; color:var(--text-gray);">Micro-Goal: ${h.goal}</div>
+                        </div>
+                        <button class="clay-btn" style="color:var(--accent-purple);" onclick="incrementHabit('${h.id}')">🔥 Streak: ${h.streak}</button>
+                    </div>
+                `;
+                habitBox.appendChild(el);
+            });
+        }
+
+        const completedBox = document.getElementById('completedTasksContainer');
+        if (completedBox) {
+            completedBox.innerHTML = '';
+            appState.tasks.filter(x => x.completed).forEach(t => {
+                const el = document.createElement('div');
+                el.className = 'clay-card'; el.style.opacity = '0.6';
+                el.innerHTML = `<h5 style="margin:0; text-decoration:line-through;">✅ ${t.title}</h5>`;
+                completedBox.appendChild(el);
+            });
+        }
+    }
+
+    function triggerNotification(title, body) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, { body });
+        }
+    }
+
+    function silenceActiveBuzzer() {
+        document.getElementById('alarmPopupScreen').style.display = 'none';
+        const buzzer = document.getElementById('deviceBuzzerNode');
+        if (buzzer) {
+            buzzer.pause();
+            buzzer.currentTime = 0;
+        }
+    }
+
+    function hardwareClockLoop() {
+        const now = new Date();
+        const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const currentSecs = now.getSeconds();
+
+        appState.tasks.forEach(t => {
+            if (!t.completed && t.alarmEnabled && t.alarmTime) {
+                const parts = t.alarmTime.split(':');
+                if(parts.length !== 2) return;
+                const [aHours, aMins] = parts.map(Number);
+                const alarmDate = new Date();
+                alarmDate.setHours(aHours, aMins, 0, 0);
+
+                const timeDiffMinutes = (alarmDate.getTime() - now.getTime()) / 60000;
+
+                if (!t.earlyWarnTriggered && timeDiffMinutes > 9 && timeDiffMinutes <= 10) {
+                    t.earlyWarnTriggered = true;
+                    triggerNotification(`⚠️ 10-Min Prep Window: ${t.title}`, `Context Action: ${t.contextReminder}`);
+                    saveAndSync();
+                }
+
+                if (!t.mainTriggered && currentHHMM === t.alarmTime && currentSecs === 0) {
+                    t.mainTriggered = true;
+                    const popupTitle = document.getElementById('popupAlarmTitle');
+                    if (popupTitle) {
+                        popupTitle.innerText = `🚨 AUTONOMOUS TARGET REACHED:\n\n${t.title}\n\nContext Nudge: ${t.contextReminder}`;
+                    }
+                    const popupScreen = document.getElementById('alarmPopupScreen');
+                    if (popupScreen) popupScreen.style.display = 'flex';
+                    
+                    const buzzer = document.getElementById('deviceBuzzerNode');
+                    if (buzzer) buzzer.play().catch(() => {});
+                    
+                    triggerNotification(`🚨 ACTION REQUIRED: ${t.title}`, "Autonomous roadmap window arrived.");
+                    saveAndSync();
+                }
+            }
+        });
+    }
+</script>
